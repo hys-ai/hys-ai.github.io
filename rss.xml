@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>陌寒</title>
+<link>https://hys.asia/</link>
+<atom:link href="https://hys.asia/rss.xml" rel="self" type="application/rss+xml"/>
+<description>陌寒的计算机视觉博客，关注扩散模型、图像语义编辑、图像恢复与遥感去云。这里有论文阅读笔记、数据集对比、复现时的思考，也有生活随笔。</description>
+<language>zh-CN</language>
+<item>
+  <title>RAEv2｜多层特征聚合、表征对齐与自引导</title>
+  <link>https://hys.asia/2026/12/02/raev2/</link>
+  <guid isPermaLink="true">https://hys.asia/2026/12/02/raev2/</guid>
+  <pubDate>Wed, 02 Dec 2026 13:00:00 GMT</pubDate>
+  <description>聚合更多层特征，重建图像更清晰，生成效果却未必更好。RAEv2 在 ImageNet 上的对比中，聚合 23 层时重建表现最好，聚合 7 层时无引导生成的 gFID 更低。</description>
+</item>
+<item>
+  <title>WHUS2-CR 与 WHUS2-CRv｜薄云去除数据集对比</title>
+  <link>https://hys.asia/2026/11/18/whus2-cr/</link>
+  <guid isPermaLink="true">https://hys.asia/2026/11/18/whus2-cr/</guid>
+  <pubDate>Wed, 18 Nov 2026 13:00:00 GMT</pubDate>
+  <description>WHUS2-CR 是武汉大学发布的 Sentinel-2A 多光谱遥感薄云去除数据集，由不同时相的真实有云与无云影像配对构建，覆盖全球多种地表类型和季节。WHUS2-CRv 为其扩展版本，增加了数据规模和地理覆盖范围。</description>
+</item>
+<item>
+  <title>Sentinel-2 云覆盖率标注数据集｜基于 SEN12MS-CR 的 7,868 对影像</title>
+  <link>https://hys.asia/2026/11/17/sentinel-2-cloud-coverage/</link>
+  <guid isPermaLink="true">https://hys.asia/2026/11/17/sentinel-2-cloud-coverage/</guid>
+  <pubDate>Tue, 17 Nov 2026 13:10:00 GMT</pubDate>
+  <description>基于 SEN12MS-CR 构建的 Sentinel-2 遥感云去除数据集，提供含云影像、对应的无云参考影像及影像级云覆盖率标注，支持不同云覆盖程度下的图像恢复研究。</description>
+</item>
+<item>
+  <title>AlphaEarth｜用 64 维向量描述地表</title>
+  <link>https://hys.asia/2026/11/17/alphaearth/</link>
+  <guid isPermaLink="true">https://hys.asia/2026/11/17/alphaearth/</guid>
+  <pubDate>Tue, 17 Nov 2026 13:00:00 GMT</pubDate>
+  <description>AlphaEarth 把多源遥感观测压缩为年度地表特征，每个 10 m 网格对应一个 64 维向量。对去云任务来说，我更关心这些特征能提供哪些地理信息，又会遗漏哪些当日细节。</description>
+</item>
+<item>
+  <title>REPA｜对齐中间层表征，能让生成模型学得更快吗？</title>
+  <link>https://hys.asia/2026/11/12/repa/</link>
+  <guid isPermaLink="true">https://hys.asia/2026/11/12/repa/</guid>
+  <pubDate>Thu, 12 Nov 2026 13:00:00 GMT</pubDate>
+  <description>生成模型要花多少步，才能学到对图像内容有用的表征？REPA 把预训练视觉编码器的特征作为额外监督，让 DiT 或 SiT 在学习生成图像的同时，也学习图像的语义结构。</description>
+</item>
+<item>
+  <title>GACR｜去云之后，地物的语义还准确吗？</title>
+  <link>https://hys.asia/2026/11/04/gacr/</link>
+  <guid isPermaLink="true">https://hys.asia/2026/11/04/gacr/</guid>
+  <pubDate>Wed, 04 Nov 2026 13:00:00 GMT</pubDate>
+  <description>一块被厚云遮住的区域，重建后看起来很自然，分割模型却可能认错地物。GACR 把去云效果放到分类、建筑提取、语义分割和高程估计中检验。</description>
+</item>
+<item>
+  <title>数据结构-线性表·栈·队列</title>
+  <link>https://hys.asia/2026/04/03/2026-04-03-UpdatingC-LanguageRelated/</link>
+  <guid isPermaLink="true">https://hys.asia/2026/04/03/2026-04-03-UpdatingC-LanguageRelated/</guid>
+  <pubDate>Fri, 03 Apr 2026 12:14:00 GMT</pubDate>
+  <description>free(p)只释放该空间, 标记该空间为可复用，空间中数据暂时不会被清除，指针值未变，需要使用p=NULL，防止野指针。 顺序表函数clearlist(Sqlist &amp;L)仅使length变为0，所存储值仍也存在，待覆盖。 头插法可用于建立逆向链表 就地逆转单链表方法</description>
+</item>
+</channel>
+</rss>
