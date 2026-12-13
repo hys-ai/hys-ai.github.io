@@ -1,0 +1,33 @@
+.research-projects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.research-projects section {
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem;
+  border: 1px solid var(--hr-border);
+  border-radius: 8px;
+}
+
+.research-projects small {
+  font-size: .9em;
+  letter-spacing: .05em;
+}
+
+#article-container .research-projects h3 {
+  margin: .25rem 0 .65rem;
+  font-size: 1.6em;
+}
+
+.research-projects .project-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  margin-top: auto;
+  padding-top: .75rem;
+  border-top: 1px solid var(--hr-border);
+}
