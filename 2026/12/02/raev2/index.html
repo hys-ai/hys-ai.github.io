@@ -1,0 +1,663 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>RAEv2｜多层特征聚合、表征对齐与自引导 | 陌寒</title><meta name="author" content="陌寒"><meta name="copyright" content="陌寒"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="聚合更多层特征，重建图像更清晰，生成效果却未必更好。RAEv2 在 ImageNet 上的对比中，聚合 23 层时重建表现最好，聚合 7 层时无引导生成的 gFID 更低。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="RAEv2｜多层特征聚合、表征对齐与自引导">
+<meta property="og:url" content="https://hys.asia/2026/12/02/raev2/index.html">
+<meta property="og:site_name" content="陌寒">
+<meta property="og:description" content="聚合更多层特征，重建图像更清晰，生成效果却未必更好。RAEv2 在 ImageNet 上的对比中，聚合 23 层时重建表现最好，聚合 7 层时无引导生成的 gFID 更低。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://avatars.githubusercontent.com/u/233681622?v=4">
+<meta property="article:published_time" content="2026-12-02T13:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-13T12:17:04.654Z">
+<meta property="article:author" content="陌寒">
+<meta property="article:tag" content="REPA">
+<meta property="article:tag" content="生成模型">
+<meta property="article:tag" content="表征对齐">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://avatars.githubusercontent.com/u/233681622?v=4"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "RAEv2｜多层特征聚合、表征对齐与自引导",
+  "url": "https://hys.asia/2026/12/02/raev2/",
+  "image": "https://avatars.githubusercontent.com/u/233681622?v=4",
+  "datePublished": "2026-12-02T13:00:00.000Z",
+  "dateModified": "2026-12-13T12:17:04.654Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "陌寒",
+      "url": "https://hys.asia"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/img/favicon.jpg"><link rel="canonical" href="https://hys.asia/2026/12/02/raev2/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css?v=5.7.0"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        const data = { value }
+
+        if (ttl != null) {
+          data.expiry = Date.now() + ttl * 86400000
+        }
+
+        localStorage.setItem(key, JSON.stringify(data))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return
+
+        try {
+          const data = JSON.parse(itemStr)
+
+          if (data.expiry && Date.now() > data.expiry) {
+            localStorage.removeItem(key)
+            return
+          }
+
+          return data.value
+        } catch {
+          localStorage.removeItem(key)
+        }
+      }
+    }
+
+    const scriptCache = new Map()
+    const cssCache = new Map()
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => {
+        if (scriptCache.has(url)) {
+          return scriptCache.get(url)
+        }
+
+        const promise = new Promise((resolve, reject) => {
+          const script = document.createElement('script')
+
+          script.src = url
+          script.async = true
+
+          for (const key in attr) {
+            script.setAttribute(key, attr[key])
+          }
+
+          script.onload = resolve
+          script.onerror = reject
+
+          document.head.appendChild(script)
+        })
+
+        scriptCache.set(url, promise)
+
+        return promise
+      },
+      getCSS: (url, id) => {
+        if (cssCache.has(url)) {
+          return cssCache.get(url)
+        }
+
+        const promise = new Promise((resolve, reject) => {
+          const link = document.createElement('link')
+
+          link.rel = 'stylesheet'
+          link.href = url
+
+          if (id) {
+            link.id = id
+          }
+
+          link.onload = resolve
+          link.onerror = reject
+
+          document.head.appendChild(link)
+        })
+
+        cssCache.set(url, promise)
+
+        return promise
+      },
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!false && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const metaThemeColor = document.querySelector('meta[name="theme-color"]')
+      const activateDarkMode = () => {
+        document.documentElement.dataset.theme = 'dark'
+        if (metaThemeColor !== null) {
+          metaThemeColor.setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.dataset.theme = 'light'
+        if (metaThemeColor !== null) {
+          metaThemeColor.setAttribute('content', '#ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          theme === 'dark' ? activateDarkMode() : theme === 'light' ? activateLightMode() : null
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.xml","preload":false,"top_n_per_article":1,"unescape":false,"pagination":{"enable":false,"hitsPerPage":8},"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.13.0/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: 'RAEv2｜多层特征聚合、表征对齐与自引导',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><meta name="generator" content="Hexo 8.1.2"></head><body><div class="bg-animation" id="web_bg" style="background-image: url(/img/background.jpg);"></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="https://avatars.githubusercontent.com/u/233681622?v=4" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">7</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">10</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">3</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-user"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><img class="site-icon" src="/img/favicon.jpg" alt="Logo"><span class="site-name">陌寒</span></a><a class="nav-page-title" href="/"><span class="site-name">RAEv2｜多层特征聚合、表征对齐与自引导</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-user"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">RAEv2｜多层特征聚合、表征对齐与自引导</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-02T13:00:00.000Z" title="发表于 2026-12-02 21:00:00">2026-12-02</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-13T12:17:04.654Z" title="更新于 2026-12-13 20:17:04">2026-12-13</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E8%AE%BA%E6%96%87%E4%B8%8E%E6%96%B9%E6%B3%95/">论文与方法</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><p>聚合更多层特征，重建图像更清晰，生成效果却未必更好。RAEv2 在 ImageNet 上的对比中，聚合 23 层时重建表现最好，聚合 7 层时无引导生成的 gFID 更低。</p>
+<span id="more"></span>
+
+<h2 id="基本介绍"><a href="#基本介绍" class="headerlink" title="基本介绍"></a>基本介绍</h2><ul>
+<li><strong>发布时间</strong>：2026 年 5 月 18 日</li>
+<li><strong>研究方向</strong>：RAE、DiT、Flow Matching、Representation Alignment</li>
+<li><a target="_blank" rel="noopener" href="https://arxiv.org/abs/2605.18324">论文</a></li>
+<li><a target="_blank" rel="noopener" href="https://github.com/nanovisionx/RAEv2">代码</a></li>
+<li><a target="_blank" rel="noopener" href="https://raev2.github.io/">项目主页</a></li>
+</ul>
+<h2 id="核心思想"><a href="#核心思想" class="headerlink" title="核心思想"></a>核心思想</h2><h3 id="Generalized-RAE（广义表征自编码器）"><a href="#Generalized-RAE（广义表征自编码器）" class="headerlink" title="Generalized RAE（广义表征自编码器）"></a>Generalized RAE（广义表征自编码器）</h3><p>原版 RAE 仅使用预训练视觉 Encoder 的最后一层特征，具有较强的语义表征能力，但存在低层细节丢失的问题。</p>
+<p>RAEv2 聚合 Encoder 最后 K 层的特征，比较了三种聚合方式：</p>
+<ul>
+<li>Sum：直接逐元素相加。</li>
+<li>Concat：沿通道维度拼接。</li>
+<li>Random-matrix Projection：拼接后通过固定随机矩阵降维。</li>
+</ul>
+<p>主要配置采用逐元素求和，L 表示编码器总层数，K 表示参与聚合的层数。</p>
+<p align="center"><strong>z = E<sub>L−K+1</sub>(x) + ⋯ + E<sub>L</sub>(x)</strong></p>
+
+<p><strong>优势：</strong></p>
+<ul>
+<li>融合不同深度的视觉特征。</li>
+<li>改善纹理、边缘及空间细节重建。</li>
+<li>保持潜变量维度不变。</li>
+<li>不引入额外可训练的聚合参数。</li>
+</ul>
+<h3 id="RAE-REPA（互补表征学习）"><a href="#RAE-REPA（互补表征学习）" class="headerlink" title="RAE + REPA（互补表征学习）"></a>RAE + REPA（互补表征学习）</h3><p>通过对 27 种预训练视觉 Encoder 的系统性实验，发现 RAE 与 REPA 具有互补性。</p>
+<ul>
+<li><strong>RAE</strong>：构建具有全局语义信息的潜空间。</li>
+<li><strong>REPA</strong>：促进生成网络学习局部空间结构。</li>
+<li><strong>RAE + REPA</strong>：同时利用全局语义与局部空间信息。</li>
+</ul>
+<p>训练目标：</p>
+<p align="center"><strong>ℒ<sub>total</sub> = ℒ<sub>FM</sub> + λℒ<sub>REPA</sub></strong></p>
+
+<p>其中，RAE 和 REPA 可以复用同一个预训练视觉 Encoder。</p>
+<h3 id="REPA-Self-Guidance（表征自引导）"><a href="#REPA-Self-Guidance（表征自引导）" class="headerlink" title="REPA Self-Guidance（表征自引导）"></a>REPA Self-Guidance（表征自引导）</h3><p>利用 DiT 中间层的 REPA Head 作为弱预测分支，完整 DiT 的输出作为强预测分支，通过 x-prediction 实现统一潜空间下的引导。</p>
+<p align="center"><strong>x̂<sub>guided</sub> = x̂<sub>full</sub> + w(x̂<sub>full</sub> − x̂<sub>REPA</sub>)</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>引导方式</th>
+<th>核心机制</th>
+<th align="right">模型数量</th>
+<th align="right">每步前向次数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CFG</td>
+<td>相同模型，不同条件</td>
+<td align="right">1</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>AG</td>
+<td>不同模型，相同条件</td>
+<td align="right">2</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>REPA Self-Guidance</td>
+<td>相同模型，不同深度</td>
+<td align="right">1</td>
+<td align="right">1</td>
+</tr>
+</tbody></table>
+<p>训练阶段利用 REPA Head 进行表征对齐，推理阶段将其作为弱预测分支进行引导，无须额外的独立模型。</p>
+<h2 id="模型架构"><a href="#模型架构" class="headerlink" title="模型架构"></a>模型架构</h2><p>整体框架：DINOv3 + RAE Decoder + DiT-DDT + Flow Matching + REPA。</p>
+<p><img src="/img/notes/raev2-01.png" alt="RAEv2 从多层特征聚合到自引导采样的流程"></p>
+<h3 id="主要模型参数"><a href="#主要模型参数" class="headerlink" title="主要模型参数"></a>主要模型参数</h3><table>
+<thead>
+<tr>
+<th>模块</th>
+<th>配置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Vision Encoder</td>
+<td>DINOv3-L（冻结）</td>
+</tr>
+<tr>
+<td>输入分辨率</td>
+<td>256×256×3</td>
+</tr>
+<tr>
+<td>Encoder Patch Size</td>
+<td>16</td>
+</tr>
+<tr>
+<td>Latent Shape</td>
+<td>16×16×1024</td>
+</tr>
+<tr>
+<td>Token 数量</td>
+<td>256</td>
+</tr>
+<tr>
+<td>聚合层数 K</td>
+<td>7（主要生成配置）</td>
+</tr>
+<tr>
+<td>生成模型</td>
+<td>DiT-DH-XL</td>
+</tr>
+<tr>
+<td>DiT Backbone</td>
+<td>28 Blocks</td>
+</tr>
+<tr>
+<td>Backbone Hidden Dim</td>
+<td>1152</td>
+</tr>
+<tr>
+<td>Attention Heads</td>
+<td>16</td>
+</tr>
+<tr>
+<td>DDT Head</td>
+<td>2 Blocks</td>
+</tr>
+<tr>
+<td>DDT Hidden Dim</td>
+<td>2048</td>
+</tr>
+<tr>
+<td>Normalization</td>
+<td>RMSNorm</td>
+</tr>
+<tr>
+<td>Activation</td>
+<td>SwiGLU</td>
+</tr>
+<tr>
+<td>Position Embedding</td>
+<td>RoPE + APE</td>
+</tr>
+<tr>
+<td>生成机制</td>
+<td>Flow Matching</td>
+</tr>
+<tr>
+<td>采样器</td>
+<td>Euler ODE Solver</td>
+</tr>
+<tr>
+<td>采样步数</td>
+<td>50</td>
+</tr>
+</tbody></table>
+<h3 id="训练与推理流程"><a href="#训练与推理流程" class="headerlink" title="训练与推理流程"></a>训练与推理流程</h3><p><strong>Stage 1：Representation Autoencoder</strong></p>
+<ul>
+<li>冻结预训练视觉 Encoder。</li>
+<li>聚合最后 K 层特征，构建高维潜空间。</li>
+<li>训练 Decoder，实现图像重建。</li>
+</ul>
+<p><strong>Stage 2：Latent Generative Model</strong></p>
+<ul>
+<li>固定 RAE，训练 DiT 生成模型。</li>
+<li>通过 Flow Matching 学习潜空间速度场。</li>
+<li>引入 REPA Loss 监督中间层表征。</li>
+</ul>
+<p><strong>Inference：REPA Self-Guidance</strong></p>
+<ul>
+<li>获取 REPA Head 弱预测与 DDT Head 强预测。</li>
+<li>利用预测差异进行引导。</li>
+<li>通过 ODE Solver 生成潜变量。</li>
+<li>使用 RAE Decoder 恢复至图像空间。</li>
+</ul>
+<h2 id="论文实验设计及结果"><a href="#论文实验设计及结果" class="headerlink" title="论文实验设计及结果"></a>论文实验设计及结果</h2><h3 id="实验总体设计"><a href="#实验总体设计" class="headerlink" title="实验总体设计"></a>实验总体设计</h3><table>
+<thead>
+<tr>
+<th>实验</th>
+<th>数据集</th>
+<th>主要指标</th>
+<th>目的</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>图像重建</td>
+<td>ImageNet</td>
+<td>rFID、PSNR</td>
+<td>验证潜空间重建能力</td>
+</tr>
+<tr>
+<td>类别条件生成</td>
+<td>ImageNet</td>
+<td>gFID、IS、FD</td>
+<td>验证生成质量</td>
+</tr>
+<tr>
+<td>表征分析</td>
+<td>ImageNet</td>
+<td>LP、LDS</td>
+<td>分析 RAE 与 REPA 的互补性</td>
+</tr>
+<tr>
+<td>收敛效率</td>
+<td>ImageNet</td>
+<td>EP_FID@2</td>
+<td>验证训练效率</td>
+</tr>
+<tr>
+<td>文生图</td>
+<td>JourneyDB、BLIP3o</td>
+<td>GenEval、DPG</td>
+<td>验证文本条件生成能力</td>
+</tr>
+<tr>
+<td>导航世界模型</td>
+<td>RECON</td>
+<td>FVD、LPIPS</td>
+<td>验证时序预测能力</td>
+</tr>
+</tbody></table>
+<h3 id="多层特征聚合实验"><a href="#多层特征聚合实验" class="headerlink" title="多层特征聚合实验"></a>多层特征聚合实验</h3><p>比较不同聚合层数 K 对重建质量和生成质量的影响。</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th align="right">rFID ↓</th>
+<th align="right">PSNR ↑</th>
+<th align="right">Unguided gFID ↓</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>RAE（K&#x3D;1）</td>
+<td align="right">0.60</td>
+<td align="right">18.93</td>
+<td align="right">2.23</td>
+</tr>
+<tr>
+<td>RAEv2（K&#x3D;7）</td>
+<td align="right">0.29</td>
+<td align="right">22.57</td>
+<td align="right"><strong>1.65</strong></td>
+</tr>
+<tr>
+<td>RAEv2（K&#x3D;23）</td>
+<td align="right"><strong>0.18</strong></td>
+<td align="right"><strong>27.03</strong></td>
+<td align="right">3.02</td>
+</tr>
+</tbody></table>
+<ul>
+<li>增大 K 能够改善图像重建质量。</li>
+<li>K&#x3D;23 时重建质量最佳。</li>
+<li>K&#x3D;7 时生成质量最佳。</li>
+<li>重建质量与生成质量之间存在权衡（Reconstruction–Generation Trade-off）。</li>
+</ul>
+<h3 id="RAE-与-REPA-互补性实验"><a href="#RAE-与-REPA-互补性实验" class="headerlink" title="RAE 与 REPA 互补性实验"></a>RAE 与 REPA 互补性实验</h3><p>使用 27 种预训练视觉 Encoder，通过 LP 和 LDS 分别衡量全局语义及局部空间结构表征能力。</p>
+<p>Pearson 相关系数：</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th align="right">LP 与 gFID</th>
+<th align="right">LDS 与 gFID</th>
+<th align="right">综合指标与 gFID</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>REPA</td>
+<td align="right">+0.34</td>
+<td align="right"><strong>-0.89</strong></td>
+<td align="right">-0.56</td>
+</tr>
+<tr>
+<td>RAE</td>
+<td align="right"><strong>-0.81</strong></td>
+<td align="right">-0.13</td>
+<td align="right">-0.55</td>
+</tr>
+<tr>
+<td>RAE + REPA</td>
+<td align="right">-0.64</td>
+<td align="right">-0.53</td>
+<td align="right"><strong>-0.83</strong></td>
+</tr>
+</tbody></table>
+<ul>
+<li>RAE 的生成质量与全局语义表征能力具有较强相关性。</li>
+<li>REPA 的生成质量与局部空间结构表征能力具有较强相关性。</li>
+<li>RAE + REPA 能够综合利用两类表征信息。</li>
+<li>相关性分析不能直接证明因果关系。</li>
+</ul>
+<h3 id="Guidance-消融实验"><a href="#Guidance-消融实验" class="headerlink" title="Guidance 消融实验"></a>Guidance 消融实验</h3><table>
+<thead>
+<tr>
+<th>Guidance</th>
+<th align="right">K&#x3D;7 gFID ↓</th>
+<th align="right">K&#x3D;23 gFID ↓</th>
+<th align="right">每步前向次数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Without Guidance</td>
+<td align="right">1.65</td>
+<td align="right">3.01</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td>CFG</td>
+<td align="right">1.49</td>
+<td align="right">2.83</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>AG</td>
+<td align="right">1.14</td>
+<td align="right">1.37</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>REPA Self-Guidance</td>
+<td align="right"><strong>1.06</strong></td>
+<td align="right"><strong>1.25</strong></td>
+<td align="right"><strong>1</strong></td>
+</tr>
+</tbody></table>
+<ul>
+<li>REPA Self-Guidance 的生成效果优于 CFG 和 AG。</li>
+<li>K&#x3D;7 时，相比无引导，gFID 降低约 35.8%。</li>
+<li>无须额外的独立引导模型及第二次前向传播。</li>
+</ul>
+<h3 id="生成质量与训练效率"><a href="#生成质量与训练效率" class="headerlink" title="生成质量与训练效率"></a>生成质量与训练效率</h3><p>ImageNet 256×256 类别条件生成：</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th align="right">Epochs</th>
+<th align="right">EP_FID@2 ↓</th>
+<th align="right">gFID ↓</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>SiT-XL&#x2F;2</td>
+<td align="right">800</td>
+<td align="right">&gt;800</td>
+<td align="right">2.12</td>
+</tr>
+<tr>
+<td>SiT-XL&#x2F;2-REPA</td>
+<td align="right">800</td>
+<td align="right">&gt;800</td>
+<td align="right">1.42</td>
+</tr>
+<tr>
+<td>DDT-XL</td>
+<td align="right">800</td>
+<td align="right">—</td>
+<td align="right">1.26</td>
+</tr>
+<tr>
+<td>REG</td>
+<td align="right">800</td>
+<td align="right">560</td>
+<td align="right">1.54</td>
+</tr>
+<tr>
+<td>REPA-E</td>
+<td align="right">800</td>
+<td align="right">480</td>
+<td align="right">1.12</td>
+</tr>
+<tr>
+<td>RAE</td>
+<td align="right">800</td>
+<td align="right">177</td>
+<td align="right">1.13</td>
+</tr>
+<tr>
+<td>RAEv2</td>
+<td align="right"><strong>80</strong></td>
+<td align="right"><strong>35</strong></td>
+<td align="right"><strong>1.06</strong></td>
+</tr>
+</tbody></table>
+<ul>
+<li>仅训练 80 epochs 即超过原版 RAE 训练 800 epochs 的最终生成质量。</li>
+<li>达到无引导 gFID ≤ 2 所需训练轮数由 177 降至 35，效率提升约 5.06 倍。</li>
+<li>综合表征分布距离 FD 由 3.26 降至 2.17，下降约 33.4%。</li>
+<li>训练轮数的减少不直接等同于实际训练时间的减少。</li>
+</ul>
+<h3 id="文生图实验"><a href="#文生图实验" class="headerlink" title="文生图实验"></a>文生图实验</h3><ul>
+<li>Vision Encoder：SigLIP2-B</li>
+<li>Text Encoder：Qwen3-0.6B</li>
+<li>训练数据：JourneyDB、BLIP3o</li>
+<li>微调数据：BLIP3o-60k</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th align="right">预训练 GenEval ↑</th>
+<th align="right">预训练 DPG ↑</th>
+<th align="right">微调 GenEval ↑</th>
+<th align="right">微调 DPG ↑</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>FLUX-VAE</td>
+<td align="right">41.7</td>
+<td align="right">77.6</td>
+<td align="right">78.3</td>
+<td align="right">79.2</td>
+</tr>
+<tr>
+<td>RAE</td>
+<td align="right">58.4</td>
+<td align="right">80.1</td>
+<td align="right">81.5</td>
+<td align="right">80.6</td>
+</tr>
+<tr>
+<td>RAEv2</td>
+<td align="right"><strong>62.4</strong></td>
+<td align="right"><strong>81.7</strong></td>
+<td align="right"><strong>82.7</strong></td>
+<td align="right"><strong>82.3</strong></td>
+</tr>
+</tbody></table>
+<p><strong>实验结论：</strong> RAEv2 在文本条件生成任务中同样具有优势，能够改善文本与生成图像的语义一致性。</p>
+<h3 id="导航世界模型实验"><a href="#导航世界模型实验" class="headerlink" title="导航世界模型实验"></a>导航世界模型实验</h3><p>数据集：RECON。</p>
+<p>输入连续 4 帧历史图像及动作条件，自回归预测未来视频帧。</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th align="right">FVD ↓</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DIAMOND</td>
+<td align="right">762.73</td>
+</tr>
+<tr>
+<td>NWM</td>
+<td align="right">200.97</td>
+</tr>
+<tr>
+<td>RAE</td>
+<td align="right">312.01</td>
+</tr>
+<tr>
+<td>RAEv2</td>
+<td align="right"><strong>105.61</strong></td>
+</tr>
+</tbody></table>
+<p><strong>实验结论：</strong> 相比原版 RAE，FVD 降低约 66.2%，改善了视频预测质量。</p>
+<h2 id="主要贡献"><a href="#主要贡献" class="headerlink" title="主要贡献"></a>主要贡献</h2><ul>
+<li><strong>潜空间构建：Generalized RAE</strong>，改善图像重建保真度。</li>
+<li><strong>表征学习：RAE + REPA</strong>，结合全局语义与局部空间结构，加快模型收敛。</li>
+<li><strong>推理采样：REPA Self-Guidance</strong>，提高生成质量，降低引导计算开销。</li>
+<li><strong>系统性分析</strong>：揭示重建质量、生成质量及表征能力之间的关系。</li>
+</ul>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://hys.asia">陌寒</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://hys.asia/2026/12/02/raev2/">https://hys.asia/2026/12/02/raev2/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://hys.asia" target="_blank">陌寒</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/%E7%94%9F%E6%88%90%E6%A8%A1%E5%9E%8B/">生成模型</a><a class="post-meta__tags" href="/tags/%E8%A1%A8%E5%BE%81%E5%AF%B9%E9%BD%90/">表征对齐</a><a class="post-meta__tags" href="/tags/REPA/">REPA</a></div><div class="post-share"><div class="social-share" data-image="https://avatars.githubusercontent.com/u/233681622?v=4" data-sites="facebook,x,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related full-width" href="/2026/11/18/whus2-cr/" title="WHUS2-CR 与 WHUS2-CRv｜薄云去除数据集对比"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">WHUS2-CR 与 WHUS2-CRv｜薄云去除数据集对比</div></div><div class="info-2"><div class="info-item-1">WHUS2-CR 是武汉大学发布的 Sentinel-2A 多光谱遥感薄云去除数据集，由不同时相的真实有云与无云影像配对构建，覆盖全球多种地表类型和季节。WHUS2-CRv 为其扩展版本，增加了数据规模和地理覆盖范围。   数据集参数   参数 WHUS2-CR WHUS2-CRv    卫星 Sentinel-2A Sentinel-2A   任务 ...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/2026/11/12/repa/" title="REPA｜对齐中间层表征，能让生成模型学得更快吗？"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-12</div><div class="info-item-2">REPA｜对齐中间层表征，能让生成模型学得更快吗？</div></div><div class="info-2"><div class="info-item-1">生成模型要花多少步，才能学到对图像内容有用的表征？REPA 把预训练视觉编码器的特征作为额外监督，让 DiT 或 SiT 在学习生成图像的同时，也学习图像的语义结构。   从训练曲线看表征差距在相同训练阶段，生成模型的内部表征与预训练视觉编码器的表征仍有明显差距。一个自然的想法是，能否借助已经学好的视觉特征，缩短生成模型自己摸索的过程？  读这张图时，...</div></div></div></a></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="https://avatars.githubusercontent.com/u/233681622?v=4" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">陌寒</div><div class="author-info-description">ZZU 人工智能专业在读 · 关注计算机视觉</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">7</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">10</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">3</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/hys-ai"><i class="fab fa-github"></i><span>访问 GitHub</span></a><div class="card-info-social-icons"><a class="social-icon" href="https://github.com/hys-ai" target="_blank" title="Github"><i class="fab fa-github" style="color: #24292e;"></i></a><a class="social-icon" href="mailto:han.ys@outlook.com" target="_blank" title="Email"><i class="fas fa-envelope" style="color: #4a7dbe;"></i></a><a class="social-icon" href="https://space.bilibili.com/1632539099" target="_blank" title="Bilibili"><i class="fab fa-bilibili" style="color: #FB7299;"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">记录人工智能学习、论文阅读与生活思考</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9F%BA%E6%9C%AC%E4%BB%8B%E7%BB%8D"><span class="toc-number">1.</span> <span class="toc-text">基本介绍</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%A0%B8%E5%BF%83%E6%80%9D%E6%83%B3"><span class="toc-number">2.</span> <span class="toc-text">核心思想</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#Generalized-RAE%EF%BC%88%E5%B9%BF%E4%B9%89%E8%A1%A8%E5%BE%81%E8%87%AA%E7%BC%96%E7%A0%81%E5%99%A8%EF%BC%89"><span class="toc-number">2.1.</span> <span class="toc-text">Generalized RAE（广义表征自编码器）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#RAE-REPA%EF%BC%88%E4%BA%92%E8%A1%A5%E8%A1%A8%E5%BE%81%E5%AD%A6%E4%B9%A0%EF%BC%89"><span class="toc-number">2.2.</span> <span class="toc-text">RAE + REPA（互补表征学习）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#REPA-Self-Guidance%EF%BC%88%E8%A1%A8%E5%BE%81%E8%87%AA%E5%BC%95%E5%AF%BC%EF%BC%89"><span class="toc-number">2.3.</span> <span class="toc-text">REPA Self-Guidance（表征自引导）</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%A8%A1%E5%9E%8B%E6%9E%B6%E6%9E%84"><span class="toc-number">3.</span> <span class="toc-text">模型架构</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%BB%E8%A6%81%E6%A8%A1%E5%9E%8B%E5%8F%82%E6%95%B0"><span class="toc-number">3.1.</span> <span class="toc-text">主要模型参数</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E8%AE%AD%E7%BB%83%E4%B8%8E%E6%8E%A8%E7%90%86%E6%B5%81%E7%A8%8B"><span class="toc-number">3.2.</span> <span class="toc-text">训练与推理流程</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%AE%BA%E6%96%87%E5%AE%9E%E9%AA%8C%E8%AE%BE%E8%AE%A1%E5%8F%8A%E7%BB%93%E6%9E%9C"><span class="toc-number">4.</span> <span class="toc-text">论文实验设计及结果</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AE%9E%E9%AA%8C%E6%80%BB%E4%BD%93%E8%AE%BE%E8%AE%A1"><span class="toc-number">4.1.</span> <span class="toc-text">实验总体设计</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%A4%9A%E5%B1%82%E7%89%B9%E5%BE%81%E8%81%9A%E5%90%88%E5%AE%9E%E9%AA%8C"><span class="toc-number">4.2.</span> <span class="toc-text">多层特征聚合实验</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#RAE-%E4%B8%8E-REPA-%E4%BA%92%E8%A1%A5%E6%80%A7%E5%AE%9E%E9%AA%8C"><span class="toc-number">4.3.</span> <span class="toc-text">RAE 与 REPA 互补性实验</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Guidance-%E6%B6%88%E8%9E%8D%E5%AE%9E%E9%AA%8C"><span class="toc-number">4.4.</span> <span class="toc-text">Guidance 消融实验</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%94%9F%E6%88%90%E8%B4%A8%E9%87%8F%E4%B8%8E%E8%AE%AD%E7%BB%83%E6%95%88%E7%8E%87"><span class="toc-number">4.5.</span> <span class="toc-text">生成质量与训练效率</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%96%87%E7%94%9F%E5%9B%BE%E5%AE%9E%E9%AA%8C"><span class="toc-number">4.6.</span> <span class="toc-text">文生图实验</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%AF%BC%E8%88%AA%E4%B8%96%E7%95%8C%E6%A8%A1%E5%9E%8B%E5%AE%9E%E9%AA%8C"><span class="toc-number">4.7.</span> <span class="toc-text">导航世界模型实验</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%BB%E8%A6%81%E8%B4%A1%E7%8C%AE"><span class="toc-number">5.</span> <span class="toc-text">主要贡献</span></a></li></ol></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2025 - 2026 By 陌寒</span><span class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo 8.1.2</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly 5.7.0</a></span></div><div class="footer_custom_text">记录学习，也记录生活。</div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=5.7.0"></script><script src="/js/main.js?v=5.7.0"></script><div class="js-pjax"></div><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><i class="fas fa-spinner fa-pulse" id="loading-status" hidden="hidden"></i><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="local-search-input"><input placeholder="搜索文章" type="text"/></div><hr/><div id="local-search-results"></div><div class="ais-Pagination" id="local-search-pagination" style="display:none;"><ul class="ais-Pagination-list"></ul></div><div id="local-search-stats"></div></div><div id="search-mask"></div><script src="/js/search/local-search.js?v=5.7.0"></script></div></div></body></html>

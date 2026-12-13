@@ -4,6 +4,180 @@
   
     
     <entry>
+      <title>RAEv2｜多层特征聚合、表征对齐与自引导</title>
+      <link href="/2026/12/02/raev2/"/>
+      <url>/2026/12/02/raev2/</url>
+      
+        <content type="html"><![CDATA[<p>聚合更多层特征，重建图像更清晰，生成效果却未必更好。RAEv2 在 ImageNet 上的对比中，聚合 23 层时重建表现最好，聚合 7 层时无引导生成的 gFID 更低。</p><span id="more"></span><h2 id="基本介绍"><a href="#基本介绍" class="headerlink" title="基本介绍"></a>基本介绍</h2><ul><li><strong>发布时间</strong>：2026 年 5 月 18 日</li><li><strong>研究方向</strong>：RAE、DiT、Flow Matching、Representation Alignment</li><li><a href="https://arxiv.org/abs/2605.18324">论文</a></li><li><a href="https://github.com/nanovisionx/RAEv2">代码</a></li><li><a href="https://raev2.github.io/">项目主页</a></li></ul><h2 id="核心思想"><a href="#核心思想" class="headerlink" title="核心思想"></a>核心思想</h2><h3 id="Generalized-RAE（广义表征自编码器）"><a href="#Generalized-RAE（广义表征自编码器）" class="headerlink" title="Generalized RAE（广义表征自编码器）"></a>Generalized RAE（广义表征自编码器）</h3><p>原版 RAE 仅使用预训练视觉 Encoder 的最后一层特征，具有较强的语义表征能力，但存在低层细节丢失的问题。</p><p>RAEv2 聚合 Encoder 最后 K 层的特征，比较了三种聚合方式：</p><ul><li>Sum：直接逐元素相加。</li><li>Concat：沿通道维度拼接。</li><li>Random-matrix Projection：拼接后通过固定随机矩阵降维。</li></ul><p>主要配置采用逐元素求和，L 表示编码器总层数，K 表示参与聚合的层数。</p><p align="center"><strong>z = E<sub>L−K+1</sub>(x) + ⋯ + E<sub>L</sub>(x)</strong></p><p><strong>优势：</strong></p><ul><li>融合不同深度的视觉特征。</li><li>改善纹理、边缘及空间细节重建。</li><li>保持潜变量维度不变。</li><li>不引入额外可训练的聚合参数。</li></ul><h3 id="RAE-REPA（互补表征学习）"><a href="#RAE-REPA（互补表征学习）" class="headerlink" title="RAE + REPA（互补表征学习）"></a>RAE + REPA（互补表征学习）</h3><p>通过对 27 种预训练视觉 Encoder 的系统性实验，发现 RAE 与 REPA 具有互补性。</p><ul><li><strong>RAE</strong>：构建具有全局语义信息的潜空间。</li><li><strong>REPA</strong>：促进生成网络学习局部空间结构。</li><li><strong>RAE + REPA</strong>：同时利用全局语义与局部空间信息。</li></ul><p>训练目标：</p><p align="center"><strong>ℒ<sub>total</sub> = ℒ<sub>FM</sub> + λℒ<sub>REPA</sub></strong></p><p>其中，RAE 和 REPA 可以复用同一个预训练视觉 Encoder。</p><h3 id="REPA-Self-Guidance（表征自引导）"><a href="#REPA-Self-Guidance（表征自引导）" class="headerlink" title="REPA Self-Guidance（表征自引导）"></a>REPA Self-Guidance（表征自引导）</h3><p>利用 DiT 中间层的 REPA Head 作为弱预测分支，完整 DiT 的输出作为强预测分支，通过 x-prediction 实现统一潜空间下的引导。</p><p align="center"><strong>x̂<sub>guided</sub> = x̂<sub>full</sub> + w(x̂<sub>full</sub> − x̂<sub>REPA</sub>)</strong></p><table><thead><tr><th>引导方式</th><th>核心机制</th><th align="right">模型数量</th><th align="right">每步前向次数</th></tr></thead><tbody><tr><td>CFG</td><td>相同模型，不同条件</td><td align="right">1</td><td align="right">2</td></tr><tr><td>AG</td><td>不同模型，相同条件</td><td align="right">2</td><td align="right">2</td></tr><tr><td>REPA Self-Guidance</td><td>相同模型，不同深度</td><td align="right">1</td><td align="right">1</td></tr></tbody></table><p>训练阶段利用 REPA Head 进行表征对齐，推理阶段将其作为弱预测分支进行引导，无须额外的独立模型。</p><h2 id="模型架构"><a href="#模型架构" class="headerlink" title="模型架构"></a>模型架构</h2><p>整体框架：DINOv3 + RAE Decoder + DiT-DDT + Flow Matching + REPA。</p><p><img src="/img/notes/raev2-01.png" alt="RAEv2 从多层特征聚合到自引导采样的流程"></p><h3 id="主要模型参数"><a href="#主要模型参数" class="headerlink" title="主要模型参数"></a>主要模型参数</h3><table><thead><tr><th>模块</th><th>配置</th></tr></thead><tbody><tr><td>Vision Encoder</td><td>DINOv3-L（冻结）</td></tr><tr><td>输入分辨率</td><td>256×256×3</td></tr><tr><td>Encoder Patch Size</td><td>16</td></tr><tr><td>Latent Shape</td><td>16×16×1024</td></tr><tr><td>Token 数量</td><td>256</td></tr><tr><td>聚合层数 K</td><td>7（主要生成配置）</td></tr><tr><td>生成模型</td><td>DiT-DH-XL</td></tr><tr><td>DiT Backbone</td><td>28 Blocks</td></tr><tr><td>Backbone Hidden Dim</td><td>1152</td></tr><tr><td>Attention Heads</td><td>16</td></tr><tr><td>DDT Head</td><td>2 Blocks</td></tr><tr><td>DDT Hidden Dim</td><td>2048</td></tr><tr><td>Normalization</td><td>RMSNorm</td></tr><tr><td>Activation</td><td>SwiGLU</td></tr><tr><td>Position Embedding</td><td>RoPE + APE</td></tr><tr><td>生成机制</td><td>Flow Matching</td></tr><tr><td>采样器</td><td>Euler ODE Solver</td></tr><tr><td>采样步数</td><td>50</td></tr></tbody></table><h3 id="训练与推理流程"><a href="#训练与推理流程" class="headerlink" title="训练与推理流程"></a>训练与推理流程</h3><p><strong>Stage 1：Representation Autoencoder</strong></p><ul><li>冻结预训练视觉 Encoder。</li><li>聚合最后 K 层特征，构建高维潜空间。</li><li>训练 Decoder，实现图像重建。</li></ul><p><strong>Stage 2：Latent Generative Model</strong></p><ul><li>固定 RAE，训练 DiT 生成模型。</li><li>通过 Flow Matching 学习潜空间速度场。</li><li>引入 REPA Loss 监督中间层表征。</li></ul><p><strong>Inference：REPA Self-Guidance</strong></p><ul><li>获取 REPA Head 弱预测与 DDT Head 强预测。</li><li>利用预测差异进行引导。</li><li>通过 ODE Solver 生成潜变量。</li><li>使用 RAE Decoder 恢复至图像空间。</li></ul><h2 id="论文实验设计及结果"><a href="#论文实验设计及结果" class="headerlink" title="论文实验设计及结果"></a>论文实验设计及结果</h2><h3 id="实验总体设计"><a href="#实验总体设计" class="headerlink" title="实验总体设计"></a>实验总体设计</h3><table><thead><tr><th>实验</th><th>数据集</th><th>主要指标</th><th>目的</th></tr></thead><tbody><tr><td>图像重建</td><td>ImageNet</td><td>rFID、PSNR</td><td>验证潜空间重建能力</td></tr><tr><td>类别条件生成</td><td>ImageNet</td><td>gFID、IS、FD</td><td>验证生成质量</td></tr><tr><td>表征分析</td><td>ImageNet</td><td>LP、LDS</td><td>分析 RAE 与 REPA 的互补性</td></tr><tr><td>收敛效率</td><td>ImageNet</td><td>EP_FID@2</td><td>验证训练效率</td></tr><tr><td>文生图</td><td>JourneyDB、BLIP3o</td><td>GenEval、DPG</td><td>验证文本条件生成能力</td></tr><tr><td>导航世界模型</td><td>RECON</td><td>FVD、LPIPS</td><td>验证时序预测能力</td></tr></tbody></table><h3 id="多层特征聚合实验"><a href="#多层特征聚合实验" class="headerlink" title="多层特征聚合实验"></a>多层特征聚合实验</h3><p>比较不同聚合层数 K 对重建质量和生成质量的影响。</p><table><thead><tr><th>Method</th><th align="right">rFID ↓</th><th align="right">PSNR ↑</th><th align="right">Unguided gFID ↓</th></tr></thead><tbody><tr><td>RAE（K&#x3D;1）</td><td align="right">0.60</td><td align="right">18.93</td><td align="right">2.23</td></tr><tr><td>RAEv2（K&#x3D;7）</td><td align="right">0.29</td><td align="right">22.57</td><td align="right"><strong>1.65</strong></td></tr><tr><td>RAEv2（K&#x3D;23）</td><td align="right"><strong>0.18</strong></td><td align="right"><strong>27.03</strong></td><td align="right">3.02</td></tr></tbody></table><ul><li>增大 K 能够改善图像重建质量。</li><li>K&#x3D;23 时重建质量最佳。</li><li>K&#x3D;7 时生成质量最佳。</li><li>重建质量与生成质量之间存在权衡（Reconstruction–Generation Trade-off）。</li></ul><h3 id="RAE-与-REPA-互补性实验"><a href="#RAE-与-REPA-互补性实验" class="headerlink" title="RAE 与 REPA 互补性实验"></a>RAE 与 REPA 互补性实验</h3><p>使用 27 种预训练视觉 Encoder，通过 LP 和 LDS 分别衡量全局语义及局部空间结构表征能力。</p><p>Pearson 相关系数：</p><table><thead><tr><th>Method</th><th align="right">LP 与 gFID</th><th align="right">LDS 与 gFID</th><th align="right">综合指标与 gFID</th></tr></thead><tbody><tr><td>REPA</td><td align="right">+0.34</td><td align="right"><strong>-0.89</strong></td><td align="right">-0.56</td></tr><tr><td>RAE</td><td align="right"><strong>-0.81</strong></td><td align="right">-0.13</td><td align="right">-0.55</td></tr><tr><td>RAE + REPA</td><td align="right">-0.64</td><td align="right">-0.53</td><td align="right"><strong>-0.83</strong></td></tr></tbody></table><ul><li>RAE 的生成质量与全局语义表征能力具有较强相关性。</li><li>REPA 的生成质量与局部空间结构表征能力具有较强相关性。</li><li>RAE + REPA 能够综合利用两类表征信息。</li><li>相关性分析不能直接证明因果关系。</li></ul><h3 id="Guidance-消融实验"><a href="#Guidance-消融实验" class="headerlink" title="Guidance 消融实验"></a>Guidance 消融实验</h3><table><thead><tr><th>Guidance</th><th align="right">K&#x3D;7 gFID ↓</th><th align="right">K&#x3D;23 gFID ↓</th><th align="right">每步前向次数</th></tr></thead><tbody><tr><td>Without Guidance</td><td align="right">1.65</td><td align="right">3.01</td><td align="right">1</td></tr><tr><td>CFG</td><td align="right">1.49</td><td align="right">2.83</td><td align="right">2</td></tr><tr><td>AG</td><td align="right">1.14</td><td align="right">1.37</td><td align="right">2</td></tr><tr><td>REPA Self-Guidance</td><td align="right"><strong>1.06</strong></td><td align="right"><strong>1.25</strong></td><td align="right"><strong>1</strong></td></tr></tbody></table><ul><li>REPA Self-Guidance 的生成效果优于 CFG 和 AG。</li><li>K&#x3D;7 时，相比无引导，gFID 降低约 35.8%。</li><li>无须额外的独立引导模型及第二次前向传播。</li></ul><h3 id="生成质量与训练效率"><a href="#生成质量与训练效率" class="headerlink" title="生成质量与训练效率"></a>生成质量与训练效率</h3><p>ImageNet 256×256 类别条件生成：</p><table><thead><tr><th>Method</th><th align="right">Epochs</th><th align="right">EP_FID@2 ↓</th><th align="right">gFID ↓</th></tr></thead><tbody><tr><td>SiT-XL&#x2F;2</td><td align="right">800</td><td align="right">&gt;800</td><td align="right">2.12</td></tr><tr><td>SiT-XL&#x2F;2-REPA</td><td align="right">800</td><td align="right">&gt;800</td><td align="right">1.42</td></tr><tr><td>DDT-XL</td><td align="right">800</td><td align="right">—</td><td align="right">1.26</td></tr><tr><td>REG</td><td align="right">800</td><td align="right">560</td><td align="right">1.54</td></tr><tr><td>REPA-E</td><td align="right">800</td><td align="right">480</td><td align="right">1.12</td></tr><tr><td>RAE</td><td align="right">800</td><td align="right">177</td><td align="right">1.13</td></tr><tr><td>RAEv2</td><td align="right"><strong>80</strong></td><td align="right"><strong>35</strong></td><td align="right"><strong>1.06</strong></td></tr></tbody></table><ul><li>仅训练 80 epochs 即超过原版 RAE 训练 800 epochs 的最终生成质量。</li><li>达到无引导 gFID ≤ 2 所需训练轮数由 177 降至 35，效率提升约 5.06 倍。</li><li>综合表征分布距离 FD 由 3.26 降至 2.17，下降约 33.4%。</li><li>训练轮数的减少不直接等同于实际训练时间的减少。</li></ul><h3 id="文生图实验"><a href="#文生图实验" class="headerlink" title="文生图实验"></a>文生图实验</h3><ul><li>Vision Encoder：SigLIP2-B</li><li>Text Encoder：Qwen3-0.6B</li><li>训练数据：JourneyDB、BLIP3o</li><li>微调数据：BLIP3o-60k</li></ul><table><thead><tr><th>Method</th><th align="right">预训练 GenEval ↑</th><th align="right">预训练 DPG ↑</th><th align="right">微调 GenEval ↑</th><th align="right">微调 DPG ↑</th></tr></thead><tbody><tr><td>FLUX-VAE</td><td align="right">41.7</td><td align="right">77.6</td><td align="right">78.3</td><td align="right">79.2</td></tr><tr><td>RAE</td><td align="right">58.4</td><td align="right">80.1</td><td align="right">81.5</td><td align="right">80.6</td></tr><tr><td>RAEv2</td><td align="right"><strong>62.4</strong></td><td align="right"><strong>81.7</strong></td><td align="right"><strong>82.7</strong></td><td align="right"><strong>82.3</strong></td></tr></tbody></table><p><strong>实验结论：</strong> RAEv2 在文本条件生成任务中同样具有优势，能够改善文本与生成图像的语义一致性。</p><h3 id="导航世界模型实验"><a href="#导航世界模型实验" class="headerlink" title="导航世界模型实验"></a>导航世界模型实验</h3><p>数据集：RECON。</p><p>输入连续 4 帧历史图像及动作条件，自回归预测未来视频帧。</p><table><thead><tr><th>Method</th><th align="right">FVD ↓</th></tr></thead><tbody><tr><td>DIAMOND</td><td align="right">762.73</td></tr><tr><td>NWM</td><td align="right">200.97</td></tr><tr><td>RAE</td><td align="right">312.01</td></tr><tr><td>RAEv2</td><td align="right"><strong>105.61</strong></td></tr></tbody></table><p><strong>实验结论：</strong> 相比原版 RAE，FVD 降低约 66.2%，改善了视频预测质量。</p><h2 id="主要贡献"><a href="#主要贡献" class="headerlink" title="主要贡献"></a>主要贡献</h2><ul><li><strong>潜空间构建：Generalized RAE</strong>，改善图像重建保真度。</li><li><strong>表征学习：RAE + REPA</strong>，结合全局语义与局部空间结构，加快模型收敛。</li><li><strong>推理采样：REPA Self-Guidance</strong>，提高生成质量，降低引导计算开销。</li><li><strong>系统性分析</strong>：揭示重建质量、生成质量及表征能力之间的关系。</li></ul>]]></content>
+      
+      
+      <categories>
+          
+          <category> 论文与方法 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> 生成模型 </tag>
+            
+            <tag> 表征对齐 </tag>
+            
+            <tag> REPA </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
+      <title>WHUS2-CR 与 WHUS2-CRv｜薄云去除数据集对比</title>
+      <link href="/2026/11/18/whus2-cr/"/>
+      <url>/2026/11/18/whus2-cr/</url>
+      
+        <content type="html"><![CDATA[<p>WHUS2-CR 是武汉大学发布的 <strong>Sentinel-2A 多光谱遥感薄云去除数据集</strong>，由不同时相的真实有云与无云影像配对构建，覆盖全球多种地表类型和季节。WHUS2-CRv 为其扩展版本，增加了数据规模和地理覆盖范围。</p><span id="more"></span><h2 id="数据集参数"><a href="#数据集参数" class="headerlink" title="数据集参数"></a>数据集参数</h2><table><thead><tr><th>参数</th><th>WHUS2-CR</th><th>WHUS2-CRv</th></tr></thead><tbody><tr><td>卫星</td><td>Sentinel-2A</td><td>Sentinel-2A</td></tr><tr><td>任务</td><td>薄云去除</td><td>薄云去除</td></tr><tr><td>数据类型</td><td>有云&#x2F;无云配对</td><td>有云&#x2F;无云配对</td></tr><tr><td>原始影像对</td><td>36</td><td>123</td></tr><tr><td>训练场景</td><td>28</td><td>93</td></tr><tr><td>验证场景</td><td>未单独划分</td><td>10</td></tr><tr><td>测试场景</td><td>8</td><td>20</td></tr><tr><td>训练 Patch</td><td>依预处理方案</td><td>18,816</td></tr><tr><td>验证 Patch</td><td>—</td><td>1,888</td></tr><tr><td>测试 Patch</td><td>—</td><td>3,746</td></tr><tr><td>采集时间</td><td>2015—2019</td><td>2016—2021</td></tr><tr><td>地理覆盖</td><td>全球</td><td>全球</td></tr><tr><td>地表类型</td><td>城市、植被、裸地等</td><td>多种地表类型</td></tr><tr><td>配对时间间隔</td><td>约 10 天</td><td>尽量缩短</td></tr></tbody></table><h2 id="影像参数"><a href="#影像参数" class="headerlink" title="影像参数"></a>影像参数</h2><table><thead><tr><th>参数</th><th>说明</th></tr></thead><tbody><tr><td>传感器</td><td>MSI（多光谱成像仪）</td></tr><tr><td>原生光谱波段</td><td>13 个</td></tr><tr><td>空间分辨率</td><td>10 m &#x2F; 20 m &#x2F; 60 m</td></tr><tr><td>RGB 通道</td><td>B4（R）、B3（G）、B2（B）</td></tr><tr><td>近红外</td><td>B8、B8A</td></tr><tr><td>短波红外</td><td>B11、B12</td></tr><tr><td>原始产品</td><td>Sentinel-2 L1C（TOA）</td></tr><tr><td>WHUS2-CRv 预处理</td><td>主要使用 L2A（SR），B10 保留 L1C</td></tr><tr><td>输入与标签</td><td>Cloudy → Cloud-free</td></tr><tr><td>图像配准</td><td>同一区域、不同时间配对</td></tr></tbody></table><h3 id="各分辨率的波段与裁块大小"><a href="#各分辨率的波段与裁块大小" class="headerlink" title="各分辨率的波段与裁块大小"></a>各分辨率的波段与裁块大小</h3><p>WHUS2-CRv 论文按波段分辨率调整图像块的像素尺寸，让每个图像块都覆盖 <strong>3.84 km × 3.84 km</strong> 的地面范围。</p><table><thead><tr><th>分辨率</th><th>波段</th><th align="right">数量</th><th>图像块大小（像素）</th></tr></thead><tbody><tr><td>10 m</td><td>B2、B3、B4、B8</td><td align="right">4</td><td>384 × 384</td></tr><tr><td>20 m</td><td>B5、B6、B7、B8A、B11、B12</td><td align="right">6</td><td>192 × 192</td></tr><tr><td>60 m</td><td>B1、B9、B10</td><td align="right">3</td><td>64 × 64</td></tr></tbody></table><h2 id="适用范围与局限"><a href="#适用范围与局限" class="headerlink" title="适用范围与局限"></a>适用范围与局限</h2><p>多种空间分辨率适合研究多尺度特征融合和光谱一致性。扩展版 WHUS2-CRv 提供了训练、验证和测试划分，便于在相同条件下复现和比较不同方法。</p><ul><li><strong>云层类型</strong>　数据以薄云为主，难以直接评估大面积厚云下的地表重建能力。</li><li><strong>时相差异</strong>　有云影像与无云参考的采集时间不同，两者之间可能存在真实的地物变化。</li><li><strong>通道选择</strong>　传感器有 13 个波段，具体实验可能只使用其中一部分。仅使用 RGB 时按红、绿、蓝依次取 B4、B3、B2，结果不宜与多光谱实验直接比较。</li></ul><h2 id="相关资源"><a href="#相关资源" class="headerlink" title="相关资源"></a>相关资源</h2><ul><li><a href="https://zenodo.org/records/6908175">WHUS2-CR 数据集</a></li><li><a href="https://zenodo.org/records/8035347">WHUS2-CRv 数据集</a></li><li><a href="https://github.com/Neooolee/WHUS2-CRv">WHUS2-CRv GitHub</a></li><li><a href="https://doi.org/10.1109/JSTARS.2022.3211857">CR4S2 论文（2022）</a></li></ul>]]></content>
+      
+      
+      <categories>
+          
+          <category> 遥感数据集 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> 遥感 </tag>
+            
+            <tag> 云去除 </tag>
+            
+            <tag> Sentinel-2 </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
+      <title>Sentinel-2 云覆盖率标注数据集｜基于 SEN12MS-CR 的 7,868 对影像</title>
+      <link href="/2026/11/17/sentinel-2-cloud-coverage/"/>
+      <url>/2026/11/17/sentinel-2-cloud-coverage/</url>
+      
+        <content type="html"><![CDATA[<p>基于 SEN12MS-CR 构建的 Sentinel-2 遥感云去除数据集，提供含云影像、对应的无云参考影像及影像级云覆盖率标注，支持不同云覆盖程度下的图像恢复研究。</p><span id="more"></span><h2 id="数据集参数"><a href="#数据集参数" class="headerlink" title="数据集参数"></a>数据集参数</h2><table><thead><tr><th>参数</th><th>信息</th></tr></thead><tbody><tr><td>数据集名称</td><td>Cloud Coverage-Annotated Sentinel-2</td></tr><tr><td>数据来源</td><td>SEN12MS-CR</td></tr><tr><td>卫星</td><td>Sentinel-2</td></tr><tr><td>数据类型</td><td>光学遥感影像</td></tr><tr><td><strong>样本数量</strong></td><td>7,868 对</td></tr><tr><td>文件格式</td><td>TIFF</td></tr><tr><td>数据大小</td><td>15.4 GB</td></tr><tr><td>标注文件</td><td>CSV（646 KB）</td></tr><tr><td>云覆盖率</td><td>0–100%</td></tr><tr><td>季节</td><td>Spring &#x2F; Summer &#x2F; Autumn &#x2F; Winter</td></tr><tr><td>配对方式</td><td>Cloudy-Clear</td></tr><tr><td>官方数据划分</td><td>未明确提供</td></tr></tbody></table><h2 id="原始-SEN12MS-CR-的影像参数"><a href="#原始-SEN12MS-CR-的影像参数" class="headerlink" title="原始 SEN12MS-CR 的影像参数"></a>原始 SEN12MS-CR 的影像参数</h2><blockquote><p><strong>使用前需核实</strong>　下表描述的是原始 SEN12MS-CR。衍生数据的 TIFF 文件是否保留这些属性，仍需单独确认。</p></blockquote><table><thead><tr><th>参数</th><th>信息</th></tr></thead><tbody><tr><td>传感器</td><td>Sentinel-2 MSI</td></tr><tr><td>数据级别</td><td>Level-1C</td></tr><tr><td>反射率类型</td><td>TOA</td></tr><tr><td>光谱通道</td><td>13 Bands</td></tr><tr><td>图像尺寸</td><td>256 × 256 pixels</td></tr><tr><td><strong>空间采样间隔</strong></td><td>10 m</td></tr><tr><td>单张覆盖范围</td><td>2.56 × 2.56 km</td></tr><tr><td>数据类型</td><td>16-bit</td></tr><tr><td>地理参考</td><td>UTM</td></tr></tbody></table><p>原始数据将多光谱波段统一重采样至 10 m 网格。</p><h3 id="仅使用-RGB-的配置示例"><a href="#仅使用-RGB-的配置示例" class="headerlink" title="仅使用 RGB 的配置示例"></a>仅使用 RGB 的配置示例</h3><ul><li><p>R：B4（Red）</p></li><li><p>G：B3（Green）</p></li><li><p>B：B2（Blue）</p></li><li><p>输入：3 × 256 × 256（Cloudy RGB）</p></li><li><p>标签：3 × 256 × 256（Clear RGB）</p></li></ul><h2 id="主要特色"><a href="#主要特色" class="headerlink" title="主要特色"></a>主要特色</h2><ol><li><strong>云覆盖率标注：</strong> 提供 0–100% 的连续云覆盖率，可研究不同遮挡程度下的模型恢复能力。</li><li><strong>Cloudy-Clear 配对：</strong> 含云影像与清晰参考影像一一对应，适合监督式图像恢复。</li><li><strong>四季数据：</strong> 包含春夏秋冬，可用于跨季节泛化实验。</li><li><strong>条件生成研究：</strong> 可将云覆盖率作为额外条件，应用于 Diffusion、DiT、Flow Matching。</li><li><strong>性能分层评价：</strong> 可按照云覆盖率分组，分析模型在低、中、高云覆盖场景下的性能差异。</li></ol><h2 id="数据下载"><a href="#数据下载" class="headerlink" title="数据下载"></a>数据下载</h2><p><a href="https://zenodo.org/records/17114706">Zenodo 数据页面</a> · <a href="https://doi.org/10.5281/zenodo.17114706">DOI 10.5281&#x2F;zenodo.17114706</a></p>]]></content>
+      
+      
+      <categories>
+          
+          <category> 遥感数据集 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> 遥感 </tag>
+            
+            <tag> 云去除 </tag>
+            
+            <tag> Sentinel-2 </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
+      <title>AlphaEarth｜用 64 维向量描述地表</title>
+      <link href="/2026/11/17/alphaearth/"/>
+      <url>/2026/11/17/alphaearth/</url>
+      
+        <content type="html"><![CDATA[<p>AlphaEarth 把多源遥感观测压缩为年度地表特征，每个 10 m 网格对应一个 64 维向量。对去云任务来说，我更关心这些特征能提供哪些地理信息，又会遗漏哪些当日细节。</p><span id="more"></span><h2 id="年度特征的主要参数"><a href="#年度特征的主要参数" class="headerlink" title="年度特征的主要参数"></a>年度特征的主要参数</h2><table><thead><tr><th>参数</th><th>说明</th></tr></thead><tbody><tr><td>空间分辨率</td><td>10 m</td></tr><tr><td>特征维度</td><td>64 维</td></tr><tr><td>时间尺度</td><td>年度表征</td></tr><tr><td>输入数据</td><td>光学、SAR、地形、气候等多源数据</td></tr><tr><td>输出形式</td><td>每个 10 m 地表网格对应一个 64D Embedding</td></tr><tr><td>数据覆盖</td><td>全球陆地区域</td></tr><tr><td>公开数据</td><td>2017–2025 年年度 Satellite Embedding</td></tr><tr><td>数据平台</td><td>Google Earth Engine（GEE）</td></tr><tr><td>模型权重（笔记记录时）</td><td>未公开</td></tr></tbody></table><p><strong>注意</strong>：10 m 表示输出网格尺度，不代表所有输入数据均具有 10 m 原始分辨率。</p><h2 id="核心技术与特色"><a href="#核心技术与特色" class="headerlink" title="核心技术与特色"></a>核心技术与特色</h2><ul><li><strong>多模态融合</strong>：整合光学、SAR 等不同传感器信息，降低对单一数据源的依赖。</li><li><strong>时空联合建模</strong>：利用多时相观测学习相对稳定的地表特征。</li><li><strong>高效表征</strong>：将高维地球观测信息压缩为 64 维特征，降低下游分析成本。</li><li><strong>统一特征空间</strong>：不同地区、不同年份的地表特征具有可比较性。</li><li><strong>迁移能力</strong>：无需针对每个任务从头训练大型遥感模型，可直接使用预计算特征。</li></ul><h2 id="主要用途"><a href="#主要用途" class="headerlink" title="主要用途"></a>主要用途</h2><table><thead><tr><th>应用方向</th><th>具体用途</th></tr></thead><tbody><tr><td>土地覆盖分类</td><td>识别森林、农田、建筑、水体等地物</td></tr><tr><td>地表变化检测</td><td>分析城市扩张、森林砍伐及土地利用变化</td></tr><tr><td>生态环境监测</td><td>森林、植被、生态系统状态分析</td></tr><tr><td>农业遥感</td><td>作物类型识别、农田分布监测</td></tr><tr><td>地理空间分析</td><td>区域相似性分析、地表属性估计</td></tr><tr><td>遥感模型辅助</td><td>作为下游模型的预训练语义特征或条件先验</td></tr></tbody></table><h2 id="对遥感云去除的研究价值"><a href="#对遥感云去除的研究价值" class="headerlink" title="对遥感云去除的研究价值"></a>对遥感云去除的研究价值</h2><p>AlphaEarth 是 2025 年发布的地球观测基础模型。它不直接执行云去除，但其多源地理空间表征可作为生成模型的辅助条件。</p><p><strong>潜在应用</strong></p><ol><li><strong>语义先验</strong>：利用 64D Embedding 提供地物类别和空间结构信息。</li><li><strong>条件生成</strong>：将 AlphaEarth 特征通过 Cross-Attention、AdaLN 等方式注入 Diffusion &#x2F; DiT &#x2F; Flow Matching。</li><li><strong>语义一致性约束</strong>：辅助保持云去除前后的地物结构与语义一致性。</li><li><strong>跨区域泛化</strong>：利用统一地理表征提升模型对不同地理区域的适应能力。</li></ol><p><strong>局限性</strong></p><ul><li>年度 Embedding 缺少精确日期的地表细节。</li><li>64D 特征无法直接还原高分辨率 RGB 影像。</li><li>使用同年多时相特征时，需注意目标信息泄漏。</li><li>公开的是预计算特征，不是完整模型权重。</li></ul><h2 id="资源"><a href="#资源" class="headerlink" title="资源"></a>资源</h2><ul><li><strong>论文</strong>：<a href="https://arxiv.org/abs/2507.22291">AlphaEarth Foundations</a></li><li><strong>官方介绍</strong>：<a href="https://deepmind.google/blog/alphaearth-foundations-helps-map-our-planet-in-unprecedented-detail/">Google DeepMind</a></li><li><strong>数据平台</strong>：Google Earth Engine</li><li><strong>GEE 数据集 ID</strong>：<code>GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL</code></li></ul>]]></content>
+      
+      
+      <categories>
+          
+          <category> 论文与方法 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> 遥感 </tag>
+            
+            <tag> 基础模型 </tag>
+            
+            <tag> AlphaEarth </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
+      <title>REPA｜对齐中间层表征，能让生成模型学得更快吗？</title>
+      <link href="/2026/11/12/repa/"/>
+      <url>/2026/11/12/repa/</url>
+      
+        <content type="html"><![CDATA[<p>生成模型要花多少步，才能学到对图像内容有用的表征？REPA 把预训练视觉编码器的特征作为额外监督，让 DiT 或 SiT 在学习生成图像的同时，也学习图像的语义结构。</p><span id="more"></span><h2 id="从训练曲线看表征差距"><a href="#从训练曲线看表征差距" class="headerlink" title="从训练曲线看表征差距"></a>从训练曲线看表征差距</h2><p>在相同训练阶段，生成模型的内部表征与预训练视觉编码器的表征仍有明显差距。一个自然的想法是，能否借助已经学好的视觉特征，缩短生成模型自己摸索的过程？</p><p><img src="/img/notes/repa-01.png" alt="DiT 和 SiT 加入 REPA 前后的 FID 随训练步数变化的曲线"></p><p>读这张图时，我更关心达到相近 FID 需要多少次迭代。横轴是训练步数，教师编码器也会带来额外计算，因此还需要单独比较实际耗时。</p><h2 id="一张图像，两条特征提取路径"><a href="#一张图像，两条特征提取路径" class="headerlink" title="一张图像，两条特征提取路径"></a>一张图像，两条特征提取路径</h2><p><img src="/img/notes/repa-02.png" alt="生成模型的中间层通过 MLP 与预训练视觉编码器对齐"></p><ol><li>用 VAE 将图像编码到潜空间，向潜变量加噪后送入 DiT 或 SiT。</li><li>从生成模型的指定中间层取出特征。</li><li>将同一张干净图像送入冻结的预训练视觉编码器，得到稳定的对齐目标。</li><li>通过投影头（Projection Head）将中间特征映射到教师特征空间。</li><li>联合优化生成损失和表征对齐损失。推理时无需教师编码器。</li></ol><h3 id="对齐损失如何起作用？"><a href="#对齐损失如何起作用？" class="headerlink" title="对齐损失如何起作用？"></a>对齐损失如何起作用？</h3><p><img src="/img/notes/repa-04.png" alt="REPA 对齐损失，对各位置特征的负相似度求平均"></p><p>当相似度函数取余弦相似度时，最小化它的负值就会让对应位置的特征方向更接近。</p><p><img src="/img/notes/repa-05.png" alt="总损失等于速度预测损失加上加权的 REPA 损失"></p><p>生成任务仍由原有损失监督，权重 λ 控制对齐损失的影响。</p><h2 id="如何衡量表征与生成质量？"><a href="#如何衡量表征与生成质量？" class="headerlink" title="如何衡量表征与生成质量？"></a>如何衡量表征与生成质量？</h2><p><img src="/img/notes/repa-03.png" alt="不同层的线性探测结果、与 DINOv2 的对齐程度及训练进程中的变化"></p><table><thead><tr><th>观察角度</th><th>指标与读法</th></tr></thead><tbody><tr><td>语义信息</td><td>线性探测准确率反映从特征中读出类别信息的难易程度。</td></tr><tr><td>表征相似性</td><td>CKNNA（Centered Kernel Nearest-Neighbor Alignment）比较两个模型或网络层的特征表示。</td></tr><tr><td>生成质量</td><td>FID 衡量真实图像和生成图像在特征空间中的分布差异，越低越好。表中还列出了 sFID。</td></tr></tbody></table><p>这里使用的 ImageNet 也常用于图像分类、迁移学习和视觉表征评估。</p><h2 id="为什么选中间层？"><a href="#为什么选中间层？" class="headerlink" title="为什么选中间层？"></a>为什么选中间层？</h2><p><img src="/img/notes/repa-06.png" alt="教师编码器、对齐深度和损失函数的消融对比"></p><p>以第 8 层为例，我的理解是，浅层更多地提取局部信息，中间层逐渐形成结构与语义表示，后续层还要完成生成预测。对齐位置过深，可能压缩模型为生成任务调整特征的空间。</p><h3 id="还想弄清楚的三个问题"><a href="#还想弄清楚的三个问题" class="headerlink" title="还想弄清楚的三个问题"></a>还想弄清楚的三个问题</h3><ol><li>REPA 的收益有多少来自教师提供的语义信息？额外监督本身又起了多大作用？</li><li>为什么对齐更深的层可能提高线性探测准确率，却损害生成质量？</li><li>能否根据网络层次、时间步和生成任务，自适应地选择对齐策略？</li></ol>]]></content>
+      
+      
+      <categories>
+          
+          <category> 论文与方法 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> 生成模型 </tag>
+            
+            <tag> 表征对齐 </tag>
+            
+            <tag> REPA </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
+      <title>GACR｜去云之后，地物的语义还准确吗？</title>
+      <link href="/2026/11/04/gacr/"/>
+      <url>/2026/11/04/gacr/</url>
+      
+        <content type="html"><![CDATA[<p>一块被厚云遮住的区域，重建后看起来很自然，分割模型却可能认错地物。GACR 把去云效果放到分类、建筑提取、语义分割和高程估计中检验。</p><span id="more"></span><blockquote><p>论文原题　<em>Interpretation-Oriented Cloud Removal via Observation-Anchored Residual Flow with Geo-Contextual Alignment</em></p></blockquote><h2 id="视觉质量与地物语义"><a href="#视觉质量与地物语义" class="headerlink" title="视觉质量与地物语义"></a>视觉质量与地物语义</h2><p>城市监测、资源管理和地表覆盖制图都依赖光学卫星影像。面对厚云，去噪模型容易抹平细节，缺少观测约束的随机采样又可能补出与当地地物不符的结构。</p><p>只看峰值信噪比（PSNR）和结构相似度（SSIM），很难判断重建区域是否仍属于正确的地物类别。论文把这个问题称为<strong>语义漂移</strong>。</p><h2 id="如何保留观测信息？"><a href="#如何保留观测信息？" class="headerlink" title="如何保留观测信息？"></a>如何保留观测信息？</h2><p><img src="/img/notes/gacr-01.png" alt="GACR 总体框架，包括观测锚定残差流、地理上下文先验对齐和下游任务"></p><h3 id="OAR-Flow-观测锚定残差流"><a href="#OAR-Flow-观测锚定残差流" class="headerlink" title="OAR-Flow 观测锚定残差流"></a>OAR-Flow 观测锚定残差流</h3><p>将有云影像 x<sub>c</sub> 直接放进插值轨迹，作为生成过程的观测锚点。</p><p><img src="/img/notes/gacr-02.png" alt="插值轨迹由清晰影像、有云观测和随机噪声加权组成"></p><p>论文采用线性调度，ρ 控制观测锚点相对于随机扰动的强度。</p><p><img src="/img/notes/gacr-03.png" alt="线性调度系数 α、β 和 σ 随时间 t 的变化"></p><p>薄云下仍能看清部分地表，观测可以帮助保留真实细节。厚云遮挡更严重，随机分量给模型留下了补全空间。</p><p>像素空间中的 HDiT 接收当前状态 x<sub>t</sub>、时间 t 和有云条件 x<sub>c</sub>，通过速度匹配损失学习速度场。采样时沿该速度场进行确定性 ODE 积分。</p><h3 id="GCPA-地理上下文先验对齐"><a href="#GCPA-地理上下文先验对齐" class="headerlink" title="GCPA 地理上下文先验对齐"></a>GCPA 地理上下文先验对齐</h3><p><img src="/img/notes/gacr-05.png" alt="用清晰影像的视觉特征监督 HDiT 瓶颈层"></p><ol><li>预训练的 DINOv3 ViT-L 从干净图像提取语义特征 z。</li><li>自适应投影头将 HDiT 瓶颈层的特征映射为 z<sub>t</sub>。</li><li>逐个图像块计算余弦相似度，构造地理上下文对齐损失。</li></ol><p>总损失由速度匹配项和权重为 λ 的对齐项组成。</p><p><img src="/img/notes/gacr-06.png" alt="GACR 总损失为速度匹配损失与加权 GCI 损失之和"></p><p>下游评估使用另一套预训练权重的 DINOv3 编码器。评估时冻结编码器，只在干净图像上训练轻量解码器，减少训练和评估共用同一套特征带来的偏差。</p><h2 id="论文如何评估去云效果？"><a href="#论文如何评估去云效果？" class="headerlink" title="论文如何评估去云效果？"></a>论文如何评估去云效果？</h2><p>真实数据来自广州和长沙的 CUHKCR-EXT-GZ、CUHKCR-EXT-CS。合成数据来自 Potsdam-CR 和 Vaihingen-CR，分别设置薄云和厚云，共计 6 个数据集。</p><table><thead><tr><th>下游任务</th><th>编号</th><th>指标</th></tr></thead><tbody><tr><td>地物分类</td><td>CLS-1、CLS-2</td><td>Acc ↑</td></tr><tr><td>建筑提取</td><td>BLD-1、BLD-2</td><td>IoU ↑</td></tr><tr><td>语义分割</td><td>SEG-1 至 SEG-4</td><td>mIoU ↑</td></tr><tr><td>高程估计</td><td>HE-1 至 HE-4</td><td>RMSE ↓</td></tr></tbody></table><p>对比方法包括 MPRNet、Restormer、AST、MambaIR、DFCFormer 和 EMRDM。</p><h3 id="重建质量"><a href="#重建质量" class="headerlink" title="重建质量"></a>重建质量</h3><p><img src="/img/notes/gacr-07.png" alt="表 1，六个去云数据集的 PSNR 与 SSIM"></p><p>论文总结 PSNR 最高提升约 3.3 dB。GACR-SAT&#x2F;1 在 Potsdam-CR-thin 和 Vaihingen-CR-thin 上分别达到 33.642 dB 和 36.918 dB。在长沙数据上，它的 PSNR 为 24.354 dB，比 DFCFormer 的 23.876 dB 高约 0.48 dB。</p><h3 id="下游任务"><a href="#下游任务" class="headerlink" title="下游任务"></a>下游任务</h3><p><img src="/img/notes/gacr-08.png" alt="表 2，十二个下游任务的定量比较"></p><p>GACR-SAT&#x2F;2 在 CLS-1 和 CLS-2 上的准确率分别为 0.833 和 0.781，比 AST 高 2.0 和 1.4 个百分点。在 HE-1 和 HE-3 上，RMSE 分别为 1.891 和 1.482。HE-1 上另一个变体 GACR-LVD&#x2F;2 略低，为 1.889。</p><p><img src="/img/notes/gacr-09.png" alt="不同去云方法在十二个下游任务上的表现"></p><p>分类任务的差距相对较小。一个可能的解释是，全局分类对局部遮挡没那么敏感，分割和高程估计则需要逐位置恢复信息。下图从特征距离的角度比较了去云结果和无云参考影像。</p><p><img src="/img/notes/gacr-10.png" alt="含云影像及三种去云结果相对无云参考的特征距离分布"></p><h2 id="消融结果怎么读？"><a href="#消融结果怎么读？" class="headerlink" title="消融结果怎么读？"></a>消融结果怎么读？</h2><p><img src="/img/notes/gacr-11.png" alt="训练步数与 PSNR 的关系"></p><p>按图中达到相近 PSNR 所需的训练步数估算，相对 EMRDM，OAR-Flow 的收敛速度约为 3 倍，加入 GCPA 后约为 5 倍。</p><p><img src="/img/notes/gacr-12.png" alt="表 3，长沙数据集上的模块组合和计算量"></p><p>在 HDiT + OAR-Flow 的基础上加入 GCPA，PSNR 从 23.986 dB 提高到 24.230 dB，CLS 从 0.690 提高到 0.781。HDiT + OAR-Flow 的计算量约为 56 GFLOPs，DiT + MRDM 约为 697 GFLOPs。</p><p><img src="/img/notes/gacr-13.png" alt="表 4，Vaihingen 厚云场景下的对齐权重与图像块大小"></p><p>λ 取 0.5 时，重建和下游任务表现较均衡。图像块大小取 1 时 PSNR 最高，但计算量升至 223.6 GFLOPs，因此默认配置采用 2。</p>]]></content>
+      
+      
+      <categories>
+          
+          <category> 论文与方法 </category>
+          
+      </categories>
+      
+      
+        <tags>
+            
+            <tag> 遥感 </tag>
+            
+            <tag> 云去除 </tag>
+            
+            <tag> Flow Matching </tag>
+            
+        </tags>
+      
+    </entry>
+    
+    
+    
+    <entry>
       <title>数据结构-线性表·栈·队列</title>
       <link href="/2026/04/03/2026-04-03-UpdatingC-LanguageRelated/"/>
       <url>/2026/04/03/2026-04-03-UpdatingC-LanguageRelated/</url>
